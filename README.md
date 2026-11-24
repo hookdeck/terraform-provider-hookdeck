@@ -32,6 +32,8 @@ provider "hookdeck" {
 }
 ```
 
+Releases are published to the [Terraform Registry](https://registry.terraform.io/providers/hookdeck/hookdeck/latest) and the [OpenTofu Registry](https://search.opentofu.org/provider/hookdeck/hookdeck/latest).
+
 Upgrading from v2? See the [v2 to v3 migration guide](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/guides/v2-to-v3-migration). Renaming existing resources to the v3 names with `moved` blocks needs Terraform 1.8 or OpenTofu 1.10, or later.
 
 ## Using the provider

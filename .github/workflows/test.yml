@@ -60,7 +60,7 @@ jobs:
     name: Terraform Provider Acceptance Tests
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     concurrency:
       group: acceptance-${{ github.repository }}
       cancel-in-progress: false
@@ -85,12 +85,28 @@ jobs:
         with:
           terraform_version: ${{ matrix.terraform }}
           terraform_wrapper: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
       - run: go mod download
-      - env:
+      - name: Acceptance tests (Terraform)
+        env:
           TF_ACC: "1"
           HOOKDECK_ORG_API_KEY: ${{ secrets.HOOKDECK_ORG_API_KEY }}
         run: go test -v -cover -timeout 35m ./internal/provider/...
         timeout-minutes: 37
+      # The same suite with OpenTofu as the CLI; tests that use a released
+      # provider install it from the OpenTofu Registry. It runs after the
+      # Terraform run, in the same job, because both use the same Hookdeck
+      # test projects (tf-ci-a, tf-ci-b).
+      - name: Acceptance tests (OpenTofu)
+        if: ${{ !cancelled() }}
+        env:
+          TF_ACC: "1"
+          TF_ACC_PROVIDER_HOST: registry.opentofu.org
+          HOOKDECK_ORG_API_KEY: ${{ secrets.HOOKDECK_ORG_API_KEY }}
+        run: TF_ACC_TERRAFORM_PATH="$(command -v tofu)" go test -v -count=1 -timeout 18m ./internal/provider/...
+        timeout-minutes: 20
       # Failed or interrupted tests leave resources behind. Everything the
       # tests create is named tf-acc-*; this deletes what is over an hour old,
       # so a run in progress elsewhere is not disturbed.
