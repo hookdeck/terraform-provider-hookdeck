@@ -25,6 +25,8 @@ type mockOutpost struct {
 	// lockedPatches is the number of PATCH requests still answered with 409
 	// OUTPOST_CONFIG_LOCKED.
 	lockedPatches int
+	// rejectReset lists keys whose reset (null) is refused with 422.
+	rejectReset map[string]bool
 }
 
 // mockOutpostDefaults are the values the API returns for a key nobody set.
@@ -125,6 +127,12 @@ func (m *mockAPI) patchOutpost(w http.ResponseWriter, r *http.Request, outpost *
 		outpost.lockedPatches--
 		apiError(w, 409, "OUTPOST_CONFIG_LOCKED", "The configuration is being updated", nil)
 		return
+	}
+	for k, v := range patch {
+		if v == nil && outpost.rejectReset[k] {
+			apiError(w, 422, "UNPROCESSABLE_ENTITY", fmt.Sprintf("%s cannot be reset", k), nil)
+			return
+		}
 	}
 	for k := range patch {
 		if k == "OPERATOR_EVENTS_HTTP_URL" || k == "OPERATOR_EVENTS_TOPICS" || !isMockOutpostKey(k) {

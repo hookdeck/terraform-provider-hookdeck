@@ -66,7 +66,7 @@ func newProjectKey(t *testing.T, projectID string) string {
 
 // One real Outpost project for the whole test. With the project's own key:
 // create, drift, update, import, and destroy resetting the managed keys. Then with
-// the organization key: the configuration managed on hookdeck_outpost_project
+// the organization key: create and destroy again, and the configuration managed on hookdeck_outpost_project
 // moves to hookdeck_outpost_config in one apply, and the final destroy
 // deletes the project.
 func TestAccOutpostConfig_Lifecycle(t *testing.T) {
@@ -220,6 +220,23 @@ resource "hookdeck_outpost_config" "test" {
 				ImportStateId:           projectID,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"config", "sensitive_config"},
+			},
+			{
+				ConfigVariables: project,
+				Config:          noResources,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					func(s *terraform.State) error { return checkConfig("RETRY_INTERVAL_SECONDS", defaultRetryInterval)(s) },
+					checkConfig("OTEL_EXPORTER_OTLP_HEADERS", ""),
+					checkConfig("PORTAL_ORGANIZATION_NAME", "tf-acc-elsewhere"),
+				),
+			},
+			{
+				ConfigVariables: org,
+				Config:          outpostConfigResource(fmt.Sprintf("  project_id = %q\n", projectID) + updated),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					checkConfig("RETRY_INTERVAL_SECONDS", "60"),
+					checkConfig("OTEL_EXPORTER_OTLP_HEADERS", "x-acc=1"),
+				),
 			},
 			{
 				ConfigVariables: org,

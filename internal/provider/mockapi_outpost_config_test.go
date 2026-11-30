@@ -470,3 +470,30 @@ func TestAccMock_OutpostConfig_ImportWithOrganizationKey(t *testing.T) {
 		}},
 	})
 }
+
+// A reset the API refuses fails the destroy and keeps the resource in state.
+func TestAccMock_OutpostConfig_DestroyRejected(t *testing.T) {
+	acc.SkipUnlessAcc(t)
+	m := mockOutpostConfigOrganization(t)
+	acc.UseAPIKey(t, mockOutpostKeyOut)
+	config := outpostConfigResource("  config = {\n    OTEL_SERVICE_NAME = \"svc\"\n  }\n")
+	reject := func(on bool) func() {
+		return func() {
+			m.update(func() { m.outposts["tm_out"].rejectReset = map[string]bool{"OTEL_SERVICE_NAME": on} })
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: acc.ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config},
+			{PreConfig: reject(true), Config: noResources, ExpectError: regexp.MustCompile(`Error resetting Outpost configuration`)},
+			{Config: config, PlanOnly: true},
+			{
+				PreConfig: reject(false),
+				Config:    noResources,
+				Check:     checkOverrides(m, "tm_out", map[string]string{}),
+			},
+		},
+	})
+}
