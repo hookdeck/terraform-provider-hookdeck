@@ -229,6 +229,7 @@ func (p *hookdeckProvider) Resources(ctx context.Context) []func() resource.Reso
 		transformation.NewTransformationResource,
 		// Outpost
 		project.NewOutpostProjectResource,
+		project.NewOutpostConfigResource,
 		// Third-party services
 		webhookregistration.NewWebhookRegistrationResource,
 		// v2 names, deprecated, removed in v4

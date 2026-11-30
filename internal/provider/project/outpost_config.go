@@ -1,11 +1,13 @@
 package project
 
 import (
+	"context"
 	"fmt"
 	"sort"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -41,6 +43,26 @@ func validateConfig(config, sensitive map[string]types.String) diag.Diagnostics 
 			diags.AddAttributeError(path.Root("sensitive_config").AtMapKey(k), "Null config value", nullValueMessage(k))
 		}
 	}
+	return diags
+}
+
+func validateConfigMaps(ctx context.Context, config tfsdk.Config) diag.Diagnostics {
+	var diags diag.Diagnostics
+	var plain, sensitive types.Map
+	diags.Append(config.GetAttribute(ctx, path.Root("config"), &plain)...)
+	diags.Append(config.GetAttribute(ctx, path.Root("sensitive_config"), &sensitive)...)
+	if diags.HasError() {
+		return diags
+	}
+	elements := func(m types.Map) map[string]types.String {
+		if m.IsNull() || m.IsUnknown() {
+			return nil
+		}
+		out := map[string]types.String{}
+		diags.Append(m.ElementsAs(ctx, &out, false)...)
+		return out
+	}
+	diags.Append(validateConfig(elements(plain), elements(sensitive))...)
 	return diags
 }
 

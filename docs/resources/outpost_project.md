@@ -2,59 +2,52 @@
 page_title: "hookdeck_outpost_project Resource - terraform-provider-hookdeck"
 subcategory: ""
 description: |-
-  Outpost project. Managing a project requires an organization API key with projects.write. Creating a project waits until it is ready, then applies config and sensitive_config. Deleting a project deletes everything in it.
+  Outpost project. Managing a project requires an organization API key with projects.write. Creating a project waits until it is ready. Manage its configuration with hookdeck_outpost_config. Deleting a project deletes everything in it.
 ---
 
 # hookdeck_outpost_project (Resource)
 
-Outpost project. Managing a project requires an organization API key with `projects.write`. Creating a project waits until it is ready, then applies `config` and `sensitive_config`. Deleting a project deletes everything in it.
+Outpost project. Managing a project requires an organization API key with `projects.write`. Creating a project waits until it is ready. Manage its configuration with `hookdeck_outpost_config`. Deleting a project deletes everything in it.
 
 See [Managing Outpost with Terraform](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/guides/outpost) for a walk-through.
 
 ## Example Usage
 
 ```terraform
-variable "otlp_headers" {
-  type      = string
-  sensitive = true
-}
-
 resource "hookdeck_outpost_project" "example" {
   name = "production-outpost"
-
-  # Outpost environment variables to manage. Keys you leave out keep their value.
-  config = {
-    TOPICS                      = "order.created,order.updated"
-    RETRY_INTERVAL_SECONDS      = "60"
-    PORTAL_ORGANIZATION_NAME    = "Acme"
-    OTEL_SERVICE_NAME           = "acme-outpost"
-    OTEL_EXPORTER_OTLP_ENDPOINT = "https://otel.example.com"
-  }
-
-  # Same as config, but the values are hidden in plan output.
-  sensitive_config = {
-    OTEL_EXPORTER_OTLP_HEADERS = var.otlp_headers
-  }
 
   # Deleting a project deletes everything in it.
   # lifecycle {
   #   prevent_destroy = true
   # }
 }
+
+resource "hookdeck_outpost_config" "example" {
+  project_id = hookdeck_outpost_project.example.id
+
+  config = {
+    TOPICS                 = "order.created,order.updated"
+    RETRY_INTERVAL_SECONDS = "60"
+  }
+}
 ```
 
-## Configuration keys
+## Configuration
 
-The keys of `config` and `sensitive_config` are Outpost environment variable names. The [configuration reference](https://hookdeck.com/docs/outpost/self-hosting/configuration) lists them with their values. The reference also covers self-hosted deployments: some of the settings it lists are managed by Hookdeck, and Hookdeck rejects them when they are set on a project.
+`config` and `sensitive_config` are deprecated and will be removed in 3.3.0. Manage a project's configuration with the [`hookdeck_outpost_config` resource](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_config), which works the same way and also accepts the project's own API key.
 
-- `config` and `sensitive_config` work the same way, and any key can go in either. Terraform hides the values in `sensitive_config` in plan output, and stores them in the state like every other attribute. Put the values you do not want shown there, such as secrets and URLs with a password. A key goes in one of the two maps, not both.
-- The provider does not check keys or values. Hookdeck rejects an invalid value, or a key that does not exist, when you apply, and the message names the key.
-- Only the keys you set, in either map, are managed. Other keys keep their value, and changes to them outside Terraform do not show in the plan; a change to a managed key does. Removing a key from the configuration returns it to its default. The [`hookdeck_outpost_project` data source](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/data-sources/outpost_project) returns the whole configuration, defaults included.
+To move the configuration without changing any value, do both in one apply:
+
+1. Remove `config` and `sensitive_config` from `hookdeck_outpost_project`.
+2. Add a `hookdeck_outpost_config` resource with the same keys and `project_id = hookdeck_outpost_project.<name>.id`.
+
+Removing `config` or `sensitive_config` altogether stops managing its keys and leaves their values as they are. Removing one key from a map that is still set returns that key to its default, and so does setting a map to `{}`.
 
 ## Behavior
 
-- Creating a project waits until it is ready, then applies the configuration. If provisioning is slow, raise `timeouts.create` (20 minutes by default).
-- The project restarts to apply a configuration change and may be briefly unavailable. An apply that changes no configuration value, such as a rename, does not restart it.
+- Creating a project waits until it is ready. If provisioning is slow, raise `timeouts.create` (20 minutes by default).
+- The project restarts to apply a configuration change. An apply that changes no configuration value, such as a rename, does not restart it.
 - If a create fails after the project exists, for example because Hookdeck rejected a configuration value, the project stays in state as tainted and the next apply replaces it.
 - Deleting the project deletes its tenants, destinations and events.
 
@@ -67,8 +60,8 @@ The keys of `config` and `sensitive_config` are Outpost environment variable nam
 
 ### Optional
 
-- `config` (Map of String) Outpost configuration to manage, keyed by Outpost environment variable name (for example `TOPICS` or `RETRY_INTERVAL_SECONDS`). Only the keys set here and in `sensitive_config` are managed and tracked; other keys keep their value. Removing a key restores its default. A key goes in `config` or in `sensitive_config`, not both.
-- `sensitive_config` (Map of String, Sensitive) The same as `config`, marked sensitive: Terraform hides the values in plan output. Any key can go in either map, so put the values you want hidden here. Values are stored in the Terraform state.
+- `config` (Map of String, Deprecated) Deprecated: use the `hookdeck_outpost_config` resource. Outpost configuration to manage, keyed by Outpost environment variable name (for example `TOPICS` or `RETRY_INTERVAL_SECONDS`). Only the keys set here and in `sensitive_config` are managed and tracked; other keys keep their value. Removing a key restores its default; removing `config` altogether leaves its keys' values as they are. A key goes in `config` or in `sensitive_config`, not both.
+- `sensitive_config` (Map of String, Sensitive, Deprecated) Deprecated: use the `hookdeck_outpost_config` resource. The same as `config`, marked sensitive: Terraform hides the values in plan output. Any key can go in either map, so put the values you want hidden here. Values are stored in the Terraform state.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only
@@ -96,4 +89,4 @@ Import is supported using the following syntax:
 $ terraform import hookdeck_outpost_project.example <project_id>
 ```
 
-Import fills the project's name and metadata. `config` and `sensitive_config` stay empty, so the first plan lists the keys in your configuration as additions. Applying sends nothing when their values already match the project.
+Import fills the project's name and metadata.

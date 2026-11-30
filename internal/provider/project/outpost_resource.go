@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var (
@@ -44,7 +43,7 @@ func (r *outpostProjectResource) Metadata(_ context.Context, req resource.Metada
 
 func (r *outpostProjectResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Outpost project. Managing a project requires an organization API key with `projects.write`. Creating a project waits until it is ready, then applies `config` and `sensitive_config`. Deleting a project deletes everything in it.",
+		Description: "Outpost project. Managing a project requires an organization API key with `projects.write`. Creating a project waits until it is ready. Manage its configuration with `hookdeck_outpost_config`. Deleting a project deletes everything in it.",
 		Attributes:  outpostSchemaAttributes(),
 		Blocks:      map[string]schema.Block{"timeouts": outpostTimeoutsBlock(ctx)},
 	}
@@ -60,21 +59,7 @@ func (r *outpostProjectResource) Configure(_ context.Context, req resource.Confi
 }
 
 func (r *outpostProjectResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	var config, sensitive types.Map
-	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("config"), &config)...)
-	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("sensitive_config"), &sensitive)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	elements := func(m types.Map) map[string]types.String {
-		if m.IsNull() || m.IsUnknown() {
-			return nil
-		}
-		out := map[string]types.String{}
-		resp.Diagnostics.Append(m.ElementsAs(ctx, &out, false)...)
-		return out
-	}
-	resp.Diagnostics.Append(validateConfig(elements(config), elements(sensitive))...)
+	resp.Diagnostics.Append(validateConfigMaps(ctx, req.Config)...)
 }
 
 func (r *outpostProjectResource) ModifyPlan(_ context.Context, _ resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
@@ -176,6 +161,8 @@ func (r *outpostProjectResource) Update(ctx context.Context, req resource.Update
 	resp.Diagnostics.Append(diags...)
 	before, diags := prior.managed(ctx)
 	resp.Diagnostics.Append(diags...)
+	retained, diags := data.retainedFrom(ctx, prior.outpostConfigMaps)
+	resp.Diagnostics.Append(diags...)
 	timeout, diags := data.Timeouts.Update(ctx, defaultUpdateTimeout)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -204,7 +191,7 @@ func (r *outpostProjectResource) Update(ctx context.Context, req resource.Update
 			resp.Diagnostics.AddError("Error reading Outpost project configuration", err.Error())
 			return
 		}
-		if patch := planPatch(desired, before, live); len(patch) > 0 {
+		if patch := planPatch(desired, retained, live); len(patch) > 0 {
 			if live, err = patchConfig(ctx, api, patch); err != nil {
 				resp.Diagnostics.AddError("Error configuring Outpost project", err.Error())
 				return
