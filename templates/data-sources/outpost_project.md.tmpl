@@ -9,7 +9,7 @@ description: |-
 
 {{ .Description | trimspace }}
 
-Unlike the `hookdeck_outpost_project` resource, whose `config` and `sensitive_config` hold the keys you manage, `config` here holds the whole configuration of the project, defaults included.
+Unlike the `hookdeck_outpost_config` resource, whose `config` and `sensitive_config` hold the keys you manage, `config` here holds the whole configuration of the project, defaults included.
 
 ~> `config` is sensitive because it can include secrets, and it is stored in the Terraform state, even when the data source is only used to look up a project's ID. Protect the state as you would for any secret. To use a value that is not a secret in an output, wrap it in `nonsensitive()`.
 

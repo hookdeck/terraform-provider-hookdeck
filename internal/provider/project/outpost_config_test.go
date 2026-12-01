@@ -130,8 +130,8 @@ func TestManagedMergesBothMaps(t *testing.T) {
 		v, _ := types.MapValueFrom(ctx, types.StringType, m)
 		return v
 	}
-	before := outpostProjectModel{Config: mapOf("TOPICS", "a", "PORTAL_LOGO", "x"), SensitiveConfig: mapOf("OTEL_EXPORTER_OTLP_HEADERS", "k=v")}
-	after := outpostProjectModel{Config: mapOf("PORTAL_LOGO", "x"), SensitiveConfig: mapOf("OTEL_EXPORTER_OTLP_HEADERS", "k=v", "TOPICS", "a")}
+	before := outpostConfigMaps{Config: mapOf("TOPICS", "a", "PORTAL_LOGO", "x"), SensitiveConfig: mapOf("OTEL_EXPORTER_OTLP_HEADERS", "k=v")}
+	after := outpostConfigMaps{Config: mapOf("PORTAL_LOGO", "x"), SensitiveConfig: mapOf("OTEL_EXPORTER_OTLP_HEADERS", "k=v", "TOPICS", "a")}
 
 	desired, diags := after.managed(ctx)
 	if diags.HasError() {
@@ -154,7 +154,7 @@ func TestSetManagedKeepsKeysByMembership(t *testing.T) {
 	ctx := context.Background()
 	config, _ := types.MapValueFrom(ctx, types.StringType, map[string]string{"TOPICS": "a"})
 	sensitive, _ := types.MapValueFrom(ctx, types.StringType, map[string]string{"OTEL_EXPORTER_OTLP_HEADERS": "k=v"})
-	m := outpostProjectModel{Config: config, SensitiveConfig: sensitive}
+	m := outpostConfigMaps{Config: config, SensitiveConfig: sensitive}
 	diags := m.setManaged(ctx, map[string]string{"TOPICS": "b", "OTEL_EXPORTER_OTLP_HEADERS": "k=w", "UNMANAGED": "x"})
 	if diags.HasError() {
 		t.Fatal(diags)
@@ -163,5 +163,37 @@ func TestSetManagedKeepsKeysByMembership(t *testing.T) {
 	gotSensitive, _ := stringMap(ctx, m.SensitiveConfig)
 	if !reflect.DeepEqual(gotConfig, map[string]string{"TOPICS": "b"}) || !reflect.DeepEqual(gotSensitive, map[string]string{"OTEL_EXPORTER_OTLP_HEADERS": "k=w"}) {
 		t.Errorf("config = %v, sensitive_config = %v", gotConfig, gotSensitive)
+	}
+}
+
+func TestRetainedFrom(t *testing.T) {
+	ctx := context.Background()
+	mapOf := func(kv ...string) types.Map {
+		m := map[string]string{}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		v, _ := types.MapValueFrom(ctx, types.StringType, m)
+		return v
+	}
+	null := types.MapNull(types.StringType)
+	prior := outpostConfigMaps{Config: mapOf("TOPICS", "a", "PORTAL_LOGO", "x"), SensitiveConfig: mapOf("OTEL_EXPORTER_OTLP_HEADERS", "k=v")}
+	tests := []struct {
+		name string
+		plan outpostConfigMaps
+		want map[string]string
+	}{
+		{"both maps set", outpostConfigMaps{Config: mapOf("TOPICS", "a"), SensitiveConfig: mapOf()}, map[string]string{"TOPICS": "a", "PORTAL_LOGO": "x", "OTEL_EXPORTER_OTLP_HEADERS": "k=v"}},
+		{"config removed", outpostConfigMaps{Config: null, SensitiveConfig: mapOf("OTEL_EXPORTER_OTLP_HEADERS", "k=v")}, map[string]string{"OTEL_EXPORTER_OTLP_HEADERS": "k=v"}},
+		{"sensitive_config removed", outpostConfigMaps{Config: mapOf(), SensitiveConfig: null}, map[string]string{"TOPICS": "a", "PORTAL_LOGO": "x"}},
+		{"both removed", outpostConfigMaps{Config: null, SensitiveConfig: null}, map[string]string{}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, diags := tc.plan.retainedFrom(ctx, prior)
+			if diags.HasError() || !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("retainedFrom = %v (%v), want %v", got, diags, tc.want)
+			}
+		})
 	}
 }

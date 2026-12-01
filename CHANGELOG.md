@@ -1,9 +1,15 @@
-## 3.1.1 (Unreleased)
+## 3.2.0 (Unreleased)
 
 NOTES:
 
 * macOS builds require macOS 13 Ventura or later.
 * The provider is built with Go 1.27 and updated dependencies, which include security fixes in the Go standard library (crypto/tls, crypto/x509, net/http) and in golang.org/x/net, golang.org/x/text and gRPC.
+* `hookdeck_outpost_project`: `config` and `sensitive_config` are deprecated and will be removed in 3.3.0. Use `hookdeck_outpost_config`. The [Outpost guide](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/guides/outpost) shows how to move the configuration without changing any value.
+* `hookdeck_outpost_project`: removing `config` or `sensitive_config` altogether now stops managing its keys and leaves their values as they are. Before, it returned them to their defaults. Removing one key from a map that is still set returns that key to its default, as before.
+
+FEATURES:
+
+* New resource `hookdeck_outpost_config`: manages the configuration of an existing Outpost project, with the project's own API key or an organization API key. Deleting it returns its keys to their defaults. See [Managing Outpost with Terraform](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/guides/outpost).
 
 ## 3.1.0 (2026-11-24)
 

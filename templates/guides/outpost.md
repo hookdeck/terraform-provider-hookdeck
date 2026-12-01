@@ -5,20 +5,22 @@ description: "Create and configure Hookdeck Outpost projects with the Hookdeck T
 
 # Managing Outpost with Terraform
 
-The `hookdeck_outpost_project` resource creates an [Outpost](https://hookdeck.com/docs/outpost) project and manages its configuration: topics, retry behavior, portal branding, observability and the other [Outpost settings](https://hookdeck.com/docs/outpost/self-hosting/configuration). That reference also covers self-hosted deployments: some of the settings it lists are managed by Hookdeck, and Hookdeck rejects them when they are set on a project. The `hookdeck_outpost_project` data source reads a project and its whole configuration.
+The `hookdeck_outpost_project` resource creates an [Outpost](https://hookdeck.com/docs/outpost) project. The `hookdeck_outpost_config` resource manages its configuration: topics, retry behavior, portal branding, observability and the other [Outpost settings](https://hookdeck.com/docs/outpost/self-hosting/configuration). That reference also covers self-hosted deployments: some of the settings it lists are managed by Hookdeck, and Hookdeck rejects them when they are set on a project. The `hookdeck_outpost_project` data source reads a project and its whole configuration.
 
 Tenants and destinations are not managed by Terraform. Your application creates them through the Outpost API or SDKs.
 
 ## Requirements
 
-Use an organization API key (`hd_org_` prefix) with the `projects.read` and `projects.write` scopes. An organization admin creates one in the dashboard; see [API Keys](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs#api-keys). A project API key cannot create projects. If the key is limited to specific projects, it gets access to the projects it creates.
+To create projects, use an organization API key (`hd_org_` prefix) with the `projects.read` and `projects.write` scopes. An organization admin creates one in the dashboard; see [API Keys](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs#api-keys). If the key is limited to specific projects, it gets access to the projects it creates.
+
+To manage only the configuration of a project that already exists, the project's own API key is enough; see [Configure a project with its own API key](#configure-a-project-with-its-own-api-key).
 
 ```terraform
 terraform {
   required_providers {
     hookdeck = {
       source  = "hookdeck/hookdeck"
-      version = "~> 3.1"
+      version = "~> 3.2"
     }
   }
 }
@@ -38,6 +40,10 @@ provider "hookdeck" {
 ```terraform
 resource "hookdeck_outpost_project" "deliveries" {
   name = "customer-deliveries"
+}
+
+resource "hookdeck_outpost_config" "deliveries" {
+  project_id = hookdeck_outpost_project.deliveries.id
 
   config = {
     TOPICS                   = "order.created,order.updated"
@@ -49,9 +55,33 @@ resource "hookdeck_outpost_project" "deliveries" {
 }
 ```
 
-Keys are Outpost environment variable names, and values are always strings. Applying waits until the project is ready, then sets the configuration.
+Keys are Outpost environment variable names, and values are always strings. Applying creates the project, waits until it is ready, then sets the configuration.
 
-Only the keys you set are managed. Every other key keeps its value, and a key you remove from the configuration returns to its default. The project restarts to apply a configuration change and may be briefly unavailable.
+Only the keys you set are managed. Every other key keeps its value, and a key you remove from the configuration returns to its default. The project restarts to apply a configuration change.
+
+## Configure a project with its own API key
+
+A pipeline that only changes a project's configuration does not need an organization API key. Use an API key of the project, with the `projects.read` and `projects.write` scopes, and leave out `project_id`: the resource configures the key's project. A project API key cannot create or delete projects.
+
+```terraform
+variable "outpost_project_api_key" {
+  type      = string
+  sensitive = true
+}
+
+provider "hookdeck" {
+  api_key = var.outpost_project_api_key
+}
+
+resource "hookdeck_outpost_config" "deliveries" {
+  config = {
+    TOPICS                   = "order.created,order.updated"
+    PORTAL_ORGANIZATION_NAME = "Acme"
+  }
+}
+```
+
+Deleting `hookdeck_outpost_config`, or removing it from the configuration, returns its keys to their defaults. To stop managing them and keep their values, remove the resource from state (`terraform state rm`, or a `removed` block).
 
 ## Use the project
 
@@ -67,8 +97,8 @@ variable "otlp_headers" {
   sensitive = true
 }
 
-resource "hookdeck_outpost_project" "deliveries" {
-  name = "customer-deliveries"
+resource "hookdeck_outpost_config" "deliveries" {
+  project_id = hookdeck_outpost_project.deliveries.id
 
   config = {
     OTEL_SERVICE_NAME           = "acme-outpost"
@@ -83,7 +113,7 @@ resource "hookdeck_outpost_project" "deliveries" {
 
 ## Read the whole configuration
 
-`config` and `sensitive_config` on the resource hold only the keys you manage. The data source returns the whole configuration of a project, including values you did not set.
+`config` and `sensitive_config` on `hookdeck_outpost_config` hold only the keys you manage. The data source returns the whole configuration of a project, including values you did not set.
 
 ```terraform
 data "hookdeck_outpost_project" "deliveries" {
@@ -97,6 +127,15 @@ output "retry_limit" {
 
 The data source returns everything in one attribute, `config`. It is sensitive, because it can include credentials, and it is stored in the Terraform state like every other attribute. Wrap a value in `nonsensitive()` to output it, as above, only when it is not a secret.
 
+## Move the configuration off hookdeck_outpost_project
+
+`config` and `sensitive_config` on `hookdeck_outpost_project` are deprecated. To move them to `hookdeck_outpost_config` without changing any value, do both in one apply:
+
+1. Remove `config` and `sensitive_config` from `hookdeck_outpost_project`.
+2. Add a `hookdeck_outpost_config` resource with the same keys and `project_id = hookdeck_outpost_project.<name>.id`.
+
+The plan updates the project and creates the configuration resource. Applying it changes no value and does not restart the project.
+
 ## Import and deleting
 
-The [`hookdeck_outpost_project` resource](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_project) page covers importing a project and what deleting one removes.
+The [`hookdeck_outpost_project`](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_project) and [`hookdeck_outpost_config`](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_config) resource pages cover importing and what deleting removes.
