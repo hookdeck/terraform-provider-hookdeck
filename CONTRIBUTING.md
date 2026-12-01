@@ -5,7 +5,7 @@ Thanks for your interest in contributing to the Hookdeck Terraform Provider. Thi
 ## Prerequisites
 
 - [Go](https://go.dev/dl/) — see [`go.mod`](go.mod) for the required version
-- [Terraform CLI](https://developer.hashicorp.com/terraform/install) 1.8 or newer (CI runs the latest)
+- [Terraform CLI](https://developer.hashicorp.com/terraform/install) 1.8 or newer, or [OpenTofu](https://opentofu.org/docs/intro/install/) 1.10 or newer (CI runs the latest of both)
 - A [Hookdeck account](https://dashboard.hookdeck.com/signup) and an organization API key for running acceptance tests
 
 ## Local development
@@ -100,6 +100,12 @@ Point at a different environment (e.g. staging):
 
 ```sh
 HOOKDECK_API_BASE=https://api.staging.hookdeck.com make testacc
+```
+
+Run the tests with OpenTofu as the CLI. `TF_ACC_PROVIDER_HOST` makes the tests that use a released provider install it from the OpenTofu Registry:
+
+```sh
+TF_ACC_TERRAFORM_PATH="$(command -v tofu)" TF_ACC_PROVIDER_HOST=registry.opentofu.org make testacc
 ```
 
 `make testacc` passes `TESTARGS` to `go test`. Use `TESTARGS=-count=1` to rerun tests that Go would otherwise serve from its cache.
