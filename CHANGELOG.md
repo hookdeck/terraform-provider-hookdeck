@@ -1,3 +1,9 @@
+## 3.3.0 (Unreleased)
+
+FEATURES:
+
+* New resource `hookdeck_outpost_operator_event_destination`: sends an Outpost project's operator events to your endpoint, with the project's own API key or an organization API key. See [Managing Outpost with Terraform](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/guides/outpost#operator-events).
+
 ## 3.2.0 (2026-12-01)
 
 NOTES:

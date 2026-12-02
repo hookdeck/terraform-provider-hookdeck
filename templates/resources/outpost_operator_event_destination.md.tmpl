@@ -1,0 +1,48 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile "examples/resources/hookdeck_outpost_operator_event_destination/resource.tf" }}
+
+## API key
+
+- With the project's own API key, the destination is created in that project; `project_id` can be omitted. The key needs `projects.read` to plan and `projects.write` to apply.
+- With an organization API key, set `project_id`, for example to `hookdeck_outpost_project.example.id`, or set `project_id` on the provider.
+
+## Types, topics and fields
+
+`GET /operator-events/destination-types` on the Outpost API lists the destination types and the `config` and `credentials` keys each one takes. `webhook` takes `config.url`, and optionally `config.custom_headers` and `credentials.custom_headers` (headers with secret values), each a JSON object as a string. The provider does not check types, topics or keys: Hookdeck rejects an invalid one when you apply.
+
+## Credentials
+
+- Without `credentials`, Hookdeck generates the webhook signing secret, and `credentials["secret"]` holds it after the apply. Changes to the credentials made outside Terraform do not show in the plan.
+- With `credentials`, only the keys you set are managed. Hookdeck does not return some credential values as they were set (it masks secret header values), so the state keeps the value you applied for each key you set, and a change made outside Terraform to one of them does not show in the plan. Removing a key removes it from the destination; removing `credentials` altogether stops managing it and keeps the values.
+- When you set `credentials`, a credential Hookdeck generates is read on the refresh after the apply that sets `credentials`. To use the signing secret elsewhere in the same configuration, set `secret` yourself, as in the example.
+
+## Behavior
+
+- Each apply sends only what differs from the destination in Hookdeck.
+- The destination's operator events start or stop with the destination: creating or deleting it, or changing its topics, updates the project's operator event configuration. The project restarts when the topics of its enabled destinations change.
+- `disabled_at` is read only. A destination disabled outside Terraform stays disabled.
+- Changing `type` or `project_id` replaces the destination.
+
+{{ .SchemaMarkdown | trimspace }}
+{{- if .HasImport }}
+
+## Import
+
+Import is supported using the following syntax:
+
+{{ codefile "shell" .ImportFile }}
+
+After an import, credential values that Hookdeck masks differ from the configuration, so the first plan shows `credentials` as changed. Applying sends them once.
+{{- end }}
