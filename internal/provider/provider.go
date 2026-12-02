@@ -10,6 +10,7 @@ import (
 	"terraform-provider-hookdeck/internal/projectscope"
 	"terraform-provider-hookdeck/internal/provider/connection"
 	"terraform-provider-hookdeck/internal/provider/destination"
+	"terraform-provider-hookdeck/internal/provider/operatorevent"
 	"terraform-provider-hookdeck/internal/provider/project"
 	"terraform-provider-hookdeck/internal/provider/source"
 	"terraform-provider-hookdeck/internal/provider/sourceauth"
@@ -230,6 +231,7 @@ func (p *hookdeckProvider) Resources(ctx context.Context) []func() resource.Reso
 		// Outpost
 		project.NewOutpostProjectResource,
 		project.NewOutpostConfigResource,
+		operatorevent.NewDestinationResource,
 		// Third-party services
 		webhookregistration.NewWebhookRegistrationResource,
 		// v2 names, deprecated, removed in v4

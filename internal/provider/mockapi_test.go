@@ -45,6 +45,13 @@ type mockAPI struct {
 	outpostServer  *httptest.Server
 	provisionReads int
 	patchBodies    []map[string]*string
+
+	// operatorEvents holds operator event destinations by id.
+	operatorEvents map[string]*mockOperatorEventDestination
+	// operatorEventLocks is the number of writes still answered with 409
+	// OUTPOST_CONFIG_LOCKED after the change was made, as the API does when
+	// another write holds the configuration.
+	operatorEventLocks int
 }
 
 type mockKey struct {
@@ -93,6 +100,8 @@ func newMockAPI(t *testing.T) *mockAPI {
 		faults:       map[string]int{},
 		faultHits:    map[string]int{},
 		outposts:     map[string]*mockOutpost{},
+
+		operatorEvents: map[string]*mockOperatorEventDestination{},
 	}
 	m.server = httptest.NewServer(http.HandlerFunc(m.handle))
 	t.Cleanup(m.server.Close)

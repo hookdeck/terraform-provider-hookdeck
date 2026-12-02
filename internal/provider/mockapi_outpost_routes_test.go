@@ -90,6 +90,10 @@ func (m *mockAPI) handleOutpost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	outpost, ok := m.outposts[projectID]
+	if ok && strings.HasPrefix(path, "/operator-events/") {
+		m.handleOperatorEvents(w, r, projectID, path)
+		return
+	}
 	if !ok || path != "/config" {
 		apiError(w, 404, "NOT_FOUND", "Not Found", nil)
 		return

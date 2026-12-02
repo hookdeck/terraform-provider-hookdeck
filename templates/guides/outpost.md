@@ -5,7 +5,7 @@ description: "Create and configure Hookdeck Outpost projects with the Hookdeck T
 
 # Managing Outpost with Terraform
 
-The `hookdeck_outpost_project` resource creates an [Outpost](https://hookdeck.com/docs/outpost) project. The `hookdeck_outpost_config` resource manages its configuration: topics, retry behavior, portal branding, observability and the other [Outpost settings](https://hookdeck.com/docs/outpost/self-hosting/configuration). That reference also covers self-hosted deployments: some of the settings it lists are managed by Hookdeck, and Hookdeck rejects them when they are set on a project. The `hookdeck_outpost_project` data source reads a project and its whole configuration.
+The `hookdeck_outpost_project` resource creates an [Outpost](https://hookdeck.com/docs/outpost) project. The `hookdeck_outpost_config` resource manages its configuration: topics, retry behavior, portal branding, observability and the other [Outpost settings](https://hookdeck.com/docs/outpost/self-hosting/configuration). That reference also covers self-hosted deployments: some of the settings it lists are managed by Hookdeck, and Hookdeck rejects them when they are set on a project. The `hookdeck_outpost_project` data source reads a project and its whole configuration. The `hookdeck_outpost_operator_event_destination` resource sends the project's [operator events](https://hookdeck.com/docs/outpost/features/operator-events) to your own endpoint.
 
 Tenants and destinations are not managed by Terraform. Your application creates them through the Outpost API or SDKs.
 
@@ -111,6 +111,29 @@ resource "hookdeck_outpost_config" "deliveries" {
 }
 ```
 
+## Operator events
+
+Operator events tell you about the project itself, for example a destination that was disabled after repeated failures (`alert.destination.disabled`) or an event that ran out of retries (`alert.attempt.exhausted_retries`). A `hookdeck_outpost_operator_event_destination` sends them to your endpoint as webhooks. It works with an organization API key or the project's own API key.
+
+```terraform
+resource "hookdeck_outpost_operator_event_destination" "alerts" {
+  project_id = hookdeck_outpost_project.deliveries.id
+  type       = "webhook"
+  topics     = ["alert.destination.disabled", "alert.attempt.exhausted_retries"]
+
+  config = {
+    url = "https://ops.example.com/outpost-alerts"
+  }
+}
+
+output "operator_events_signing_secret" {
+  value     = hookdeck_outpost_operator_event_destination.alerts.credentials["secret"]
+  sensitive = true
+}
+```
+
+Hookdeck generates the signing secret unless `credentials` sets one. The project restarts when the topics of its enabled operator event destinations change. The [resource page](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_operator_event_destination) covers credentials.
+
 ## Read the whole configuration
 
 `config` and `sensitive_config` on `hookdeck_outpost_config` hold only the keys you manage. The data source returns the whole configuration of a project, including values you did not set.
@@ -138,4 +161,4 @@ The plan updates the project and creates the configuration resource. Applying it
 
 ## Import and deleting
 
-The [`hookdeck_outpost_project`](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_project) and [`hookdeck_outpost_config`](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_config) resource pages cover importing and what deleting removes.
+The [`hookdeck_outpost_project`](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_project), [`hookdeck_outpost_config`](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_config) and [`hookdeck_outpost_operator_event_destination`](https://registry.terraform.io/providers/hookdeck/hookdeck/latest/docs/resources/outpost_operator_event_destination) resource pages cover importing and what deleting removes.
